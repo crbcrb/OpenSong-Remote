@@ -1,0 +1,728 @@
+<!DOCTYPE html>
+<html lang="en">
+<!--
+# aangepast voor OpenSong, mrt 2019 CRB
+# ontleend aan
+# OpenLP - Open Source Lyrics Projection
+# Copyright (c) 2008-2013 Raoul Snyman
+-->
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="theme-color" content="#2563eb" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <title>OpenSong Remote</title>
+  <link rel="shortcut icon" type="image/x-icon" href="files/images/favicon.ico" />
+  <link rel="stylesheet" href="files/jquery.mobile.structure.min.css" />
+  <link rel="stylesheet" href="files/opensong.css" />
+  <script type="text/javascript" src="files/jquery-2.1.1.min.js"></script>
+  <script type="text/javascript" src="files/opensong.js"></script>
+  <script type="text/javascript" src="files/jquery.mobile-1.4.5.min.js"></script>
+  <script type="text/javascript" src="files/i18next-1.7.3.min.js"></script>
+
+  <script type="text/javascript">
+  $(document).ready(function() {
+    $.support.cors = true;
+    var userLang = navigator.language || navigator.userLanguage || 'en';
+    i18n.init({
+      lng: userLang,
+      fallbackLng: 'en',
+      useLocalStorage: false,
+      debug: false
+    }, function() {
+      OpenSong.applyTranslations();
+      OpenSong.initApp();
+    });
+  });
+  </script>
+  <script id="panel-init">
+    $(function() {
+      $("body > [data-role='panel']").panel();
+    });
+  </script>
+</head>
+<body class="os-body">
+
+<!-- ==================== service-manager ==================== -->
+<div data-role="page" id="service-manager" class="os-page">
+  <div data-role="header" data-position="fixed" data-tap-toggle="false" class="os-header">
+    <div class="os-header-row">
+      <a href="#leftpanel1" class="os-icon-btn nav-home" aria-label="Menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </a>
+      <h1 id="navHeadService" class="os-header-title">Service control</h1>
+      <button type="button" class="os-conn-pill js-conn-pill is-disconnected" data-role="none">
+        <span class="os-conn-dot"></span>
+        <span class="os-conn-text js-conn-text">Disconnected</span>
+      </button>
+    </div>
+    <nav class="os-tabs" aria-label="Primary">
+      <a href="#service-manager" class="os-tab tabService is-active" data-role="none">Service</a>
+      <a href="#slide-controller" class="os-tab tabSlide" data-role="none">Slides</a>
+      <a href="#quick-control" class="os-tab tabQuick" data-role="none">Live</a>
+      <a href="#search" class="os-tab tabSearchL" data-role="none">Insert song</a>
+    </nav>
+    <div class="os-reconnect-banner js-reconnect-banner" hidden>
+      <span class="os-reconnect-msg js-reconnect-msg">Reconnecting…</span>
+      <div class="os-reconnect-actions">
+        <button type="button" class="os-banner-btn js-reconnect-btn" data-role="none">Reconnect</button>
+        <a href="#setup" class="os-banner-link js-banner-settings" data-role="none">Settings</a>
+      </div>
+    </div>
+  </div>
+
+  <div role="main" class="os-content">
+    <div class="os-summary-bar" id="service-summary">
+      <div class="os-summary-left">
+        <span class="os-summary-count" id="service-summary-count"></span>
+        <span class="os-summary-hint" id="service-summary-hint">Tap an item to open its slides</span>
+      </div>
+    </div>
+    <ul id="service-list" class="os-service-list" data-role="none"></ul>
+  </div>
+
+  <div data-role="footer" data-position="fixed" data-tap-toggle="false" class="os-footer">
+    <div class="os-footer-inner">
+      <div class="os-mode-group breed">
+        <button type="button" class="os-btn os-btn-mode status-zwart js-btn-blank" data-role="none">Black</button>
+        <button type="button" class="os-btn os-btn-mode status-theme js-btn-theme" data-role="none">Hide</button>
+        <button type="button" class="os-btn os-btn-mode status-freeze js-btn-freeze" data-role="none">Freeze</button>
+        <button type="button" class="os-btn os-btn-mode status-show js-btn-show" data-role="none">Normal</button>
+      </div>
+      <div class="os-mode-compact smal">
+        <a href="#popupModeC" id="controller-modeC" data-rel="popup" class="os-btn os-btn-mode-trigger" data-role="none">Mode</a>
+      </div>
+      <div class="os-nav-group">
+        <button type="button" class="os-btn os-btn-secondary js-btn-start-blank" title="Go to start (blank slide)" data-role="none">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="5" x2="6" y2="19"/><polyline points="18 6 10 12 18 18"/></svg>
+          <span class="os-btn-label lbl-start-blank">Start</span>
+        </button>
+        <button type="button" id="service-previous" class="os-btn os-btn-secondary" data-role="none">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="15 18 9 12 15 6"/></svg>
+          <span class="os-btn-label" id="lblServicePrev">Previous</span>
+        </button>
+        <button type="button" id="service-next" class="os-btn os-btn-primary" data-role="none">
+          <span class="os-btn-label" id="lblServiceNext">Next</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="9 18 15 12 9 6"/></svg>
+        </button>
+        <button type="button" class="os-btn os-btn-secondary js-btn-skip-song" title="Skip to next blank slide" data-role="none">
+          <span class="os-btn-label lbl-skip-song">Skip</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 6 14 12 6 18"/><line x1="18" y1="5" x2="18" y2="19"/></svg>
+        </button>
+      </div>
+    </div>
+    <div data-role="popup" id="popupModeC" class="os-popup" data-overlay-theme="b">
+      <div class="os-popup-title lbl-mode-popup">Display mode</div>
+      <div class="os-popup-stack">
+        <button type="button" class="os-btn os-btn-mode status-zwart js-btn-blank" data-role="none">Black</button>
+        <button type="button" class="os-btn os-btn-mode status-theme js-btn-theme" data-role="none">Hide</button>
+        <button type="button" class="os-btn os-btn-mode status-freeze js-btn-freeze" data-role="none">Freeze</button>
+        <button type="button" class="os-btn os-btn-mode status-show js-btn-show" data-role="none">Normal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== slide-controller ==================== -->
+<div data-role="page" id="slide-controller" class="os-page">
+  <div data-role="header" data-position="fixed" data-tap-toggle="false" class="os-header">
+    <div class="os-header-row">
+      <a href="#leftpanel1" class="os-icon-btn nav-home" aria-label="Menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </a>
+      <h1 id="navHeadSlide" class="os-header-title">Slide control</h1>
+      <button type="button" class="os-conn-pill js-conn-pill is-disconnected" data-role="none">
+        <span class="os-conn-dot"></span>
+        <span class="os-conn-text js-conn-text">Disconnected</span>
+      </button>
+    </div>
+    <nav class="os-tabs" aria-label="Primary">
+      <a href="#service-manager" class="os-tab tabService" data-role="none">Service</a>
+      <a href="#slide-controller" class="os-tab tabSlide is-active" data-role="none">Slides</a>
+      <a href="#quick-control" class="os-tab tabQuick" data-role="none">Live</a>
+      <a href="#search" class="os-tab tabSearchL" data-role="none">Insert song</a>
+    </nav>
+    <div class="os-reconnect-banner js-reconnect-banner" hidden>
+      <span class="os-reconnect-msg js-reconnect-msg">Reconnecting…</span>
+      <div class="os-reconnect-actions">
+        <button type="button" class="os-banner-btn js-reconnect-btn" data-role="none">Reconnect</button>
+        <a href="#setup" class="os-banner-link js-banner-settings" data-role="none">Settings</a>
+      </div>
+    </div>
+  </div>
+
+  <div role="main" class="os-content">
+    <div class="os-now-card" id="controller-header-card">
+      <div class="os-now-top">
+        <div class="os-now-meta">
+          <span class="os-type-badge" id="controller-type-badge" hidden></span>
+          <h2 id="controller-titel" class="os-now-title">—</h2>
+        </div>
+        <div class="os-now-actions">
+          <button type="button" class="os-btn os-btn-chip js-btn-start-blank" title="Go to start (blank slide)" data-role="none">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><line x1="6" y1="5" x2="6" y2="19"/><polyline points="18 6 10 12 18 18"/></svg>
+            <span class="lbl-start-blank">Start</span>
+          </button>
+          <button type="button" class="os-btn os-btn-chip js-btn-skip-song" title="Skip to next blank slide" data-role="none">
+            <span class="lbl-skip-song">Skip</span>
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 6 14 12 6 18"/><line x1="18" y1="5" x2="18" y2="19"/></svg>
+          </button>
+        </div>
+      </div>
+      <div class="os-order-chips" id="controller-order"></div>
+    </div>
+
+    <ul id="slides" class="os-slide-list" data-role="none"></ul>
+  </div>
+
+  <div data-role="footer" data-position="fixed" data-tap-toggle="false" class="os-footer">
+    <div class="os-footer-inner">
+      <div class="os-mode-group breed">
+        <button type="button" class="os-btn os-btn-mode status-zwart js-btn-blank" data-role="none">Black</button>
+        <button type="button" class="os-btn os-btn-mode status-theme js-btn-theme" data-role="none">Hide</button>
+        <button type="button" class="os-btn os-btn-mode status-freeze js-btn-freeze" data-role="none">Freeze</button>
+        <button type="button" class="os-btn os-btn-mode status-show js-btn-show" data-role="none">Normal</button>
+      </div>
+      <div class="os-mode-compact smal">
+        <a href="#popupModeS" id="controller-modeS" data-rel="popup" class="os-btn os-btn-mode-trigger" data-role="none">Mode</a>
+      </div>
+      <div class="os-nav-group">
+        <button type="button" id="controller-previous" class="os-btn os-btn-secondary" data-role="none">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+          <span class="os-btn-label" id="lblCtrlPrev">Previous</span>
+        </button>
+        <button type="button" id="controller-next" class="os-btn os-btn-primary" data-role="none">
+          <span class="os-btn-label" id="lblCtrlNext">Next</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      </div>
+    </div>
+    <div data-role="popup" id="popupModeS" class="os-popup" data-overlay-theme="b">
+      <div class="os-popup-title lbl-mode-popup">Display mode</div>
+      <div class="os-popup-stack">
+        <button type="button" class="os-btn os-btn-mode status-zwart js-btn-blank" data-role="none">Black</button>
+        <button type="button" class="os-btn os-btn-mode status-theme js-btn-theme" data-role="none">Hide</button>
+        <button type="button" class="os-btn os-btn-mode status-freeze js-btn-freeze" data-role="none">Freeze</button>
+        <button type="button" class="os-btn os-btn-mode status-show js-btn-show" data-role="none">Normal</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== quick-control (Live easy control) ==================== -->
+<div data-role="page" id="quick-control" class="os-page">
+  <header data-role="header" data-position="fixed" data-tap-toggle="false" class="os-header">
+    <div class="os-header-row">
+      <a href="#leftpanel1" class="os-icon-btn nav-home" aria-label="Menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </a>
+      <h1 id="navHeadQuick" class="os-header-title">Live control</h1>
+      <button type="button" class="os-conn-pill js-conn-pill is-disconnected" data-role="none">
+        <span class="os-conn-dot"></span>
+        <span class="os-conn-text js-conn-text">Disconnected</span>
+      </button>
+    </div>
+    <nav class="os-tabs" aria-label="Primary">
+      <a href="#service-manager" class="os-tab tabService" data-role="none">Service</a>
+      <a href="#slide-controller" class="os-tab tabSlide" data-role="none">Slides</a>
+      <a href="#quick-control" class="os-tab tabQuick is-active" data-role="none">Live</a>
+      <a href="#search" class="os-tab tabSearchL" data-role="none">Insert song</a>
+    </nav>
+    <div class="os-reconnect-banner js-reconnect-banner" hidden>
+      <span class="os-reconnect-msg js-reconnect-msg">Reconnecting…</span>
+      <div class="os-reconnect-actions">
+        <button type="button" class="os-banner-btn js-reconnect-btn" data-role="none">Reconnect</button>
+        <a href="#setup" class="os-banner-link js-banner-settings" data-role="none">Settings</a>
+      </div>
+    </div>
+  </header>
+
+  <main role="main" class="os-content os-quick-main">
+    <section id="quick-empty" class="os-empty-state" hidden>
+      <div class="os-empty-icon">
+        <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+      </div>
+      <h2 class="os-empty-title" id="quick-empty-title">No active presentation</h2>
+      <p class="os-empty-desc" id="quick-empty-desc">Start a presentation in OpenSong or choose one in Search presentation.</p>
+      <a href="#presentatie" class="os-btn os-btn-primary" id="quick-empty-btn" data-role="none">Choose presentation</a>
+    </section>
+
+    <div id="quick-stage" class="os-quick-stage">
+      <article id="quick-current-card" class="os-quick-card is-current" aria-live="polite">
+        <div class="os-quick-card-head">
+          <div class="os-quick-badges">
+            <span class="os-live-badge" id="quick-current-tag">Current slide</span>
+            <span class="os-slide-label" id="quick-current-label" hidden></span>
+          </div>
+          <span class="os-quick-title" id="quick-current-title"></span>
+        </div>
+        <div class="os-quick-body" id="quick-current-body">
+          <span class="os-slide-empty">—</span>
+        </div>
+      </article>
+
+      <article id="quick-next-card" class="os-quick-card is-next">
+        <div class="os-quick-card-head">
+          <div class="os-quick-badges">
+            <span class="os-upcoming-tag" id="quick-next-tag">Next slide</span>
+            <span class="os-slide-label" id="quick-next-label" hidden></span>
+          </div>
+          <span class="os-quick-title" id="quick-next-title"></span>
+        </div>
+        <div class="os-quick-body" id="quick-next-body">
+          <span class="os-slide-empty">—</span>
+        </div>
+        <div class="os-quick-hint" id="quick-next-hint" hidden></div>
+      </article>
+    </div>
+  </main>
+
+  <footer data-role="footer" data-position="fixed" data-tap-toggle="false" class="os-footer os-quick-footer">
+    <div class="os-quick-pad" role="group" aria-label="Slide navigation">
+      <button type="button" id="quick-up" class="os-qbtn os-qbtn-main os-qbtn-up" aria-label="Up (previous slide)" data-role="none">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
+        <span class="os-qbtn-label" id="lblQuickUp">Up</span>
+      </button>
+
+      <button type="button" id="quick-down" class="os-qbtn os-qbtn-main os-qbtn-down" aria-label="Down (next slide)" data-role="none">
+        <svg viewBox="0 0 24 24" width="40" height="40" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+        <span class="os-qbtn-label" id="lblQuickDown">Down</span>
+      </button>
+
+      <button type="button" id="quick-before" class="os-qbtn os-qbtn-side os-qbtn-left js-btn-start-blank" title="Go before the song (blank slide)" aria-label="Go before the song (blank slide)" data-role="none">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><line x1="6" y1="5" x2="6" y2="19"/><polyline points="18 6 10 12 18 18"/></svg>
+        <span class="os-qbtn-label" id="lblQuickBefore">Before</span>
+        <span class="os-qbtn-sub lbl-quick-song">song</span>
+      </button>
+
+      <button type="button" id="quick-after" class="os-qbtn os-qbtn-side os-qbtn-right js-btn-skip-song" title="Go after the song (blank slide)" aria-label="Go after the song (blank slide)" data-role="none">
+        <span class="os-qbtn-label" id="lblQuickAfter">After</span>
+        <span class="os-qbtn-sub lbl-quick-song">song</span>
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 6 14 12 6 18"/><line x1="18" y1="5" x2="18" y2="19"/></svg>
+      </button>
+    </div>
+  </footer>
+</div>
+
+<!-- ==================== alert ==================== -->
+<div data-role="page" id="alert" class="os-page">
+  <div data-role="header" data-position="fixed" data-tap-toggle="false" class="os-header">
+    <div class="os-header-row">
+      <a href="#leftpanel1" class="os-icon-btn nav-home" aria-label="Menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </a>
+      <h1 id="navHeadAlert" class="os-header-title">Alert</h1>
+      <button type="button" class="os-conn-pill js-conn-pill is-disconnected" data-role="none">
+        <span class="os-conn-dot"></span>
+        <span class="os-conn-text js-conn-text">Disconnected</span>
+      </button>
+    </div>
+    <nav class="os-tabs" aria-label="Primary">
+      <a href="#service-manager" class="os-tab tabService" data-role="none">Service</a>
+      <a href="#slide-controller" class="os-tab tabSlide" data-role="none">Slides</a>
+      <a href="#quick-control" class="os-tab tabQuick" data-role="none">Live</a>
+      <a href="#search" class="os-tab tabSearchL" data-role="none">Insert song</a>
+    </nav>
+    <div class="os-reconnect-banner js-reconnect-banner" hidden>
+      <span class="os-reconnect-msg js-reconnect-msg">Reconnecting…</span>
+      <div class="os-reconnect-actions">
+        <button type="button" class="os-banner-btn js-reconnect-btn" data-role="none">Reconnect</button>
+        <a href="#setup" class="os-banner-link js-banner-settings" data-role="none">Settings</a>
+      </div>
+    </div>
+  </div>
+
+  <div role="main" class="os-content">
+    <div class="os-card">
+      <label for="alert-text" id="lblAlertText" class="os-label">Message</label>
+      <input type="text" name="alert-text" id="alert-text" class="os-input" value="" placeholder="Enter message to display…" data-role="none" />
+      <div class="os-btn-row">
+        <button type="button" id="alert-submit" class="os-btn os-btn-primary" data-role="none">Show alert</button>
+        <button type="button" id="alert-cancel" class="os-btn os-btn-secondary" data-role="none">Clear alert</button>
+      </div>
+      <div id="alert-status" class="os-status-note"></div>
+    </div>
+  </div>
+
+  <div data-role="footer" data-position="fixed" data-tap-toggle="false" class="os-footer">
+    <div class="os-footer-inner os-footer-end">
+      <div class="os-nav-group">
+        <button type="button" id="controller2-previous" class="os-btn os-btn-secondary" data-role="none">
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="18 15 12 9 6 15"/></svg>
+          <span class="os-btn-label" id="lblCtrl2Prev">Previous</span>
+        </button>
+        <button type="button" id="controller2-next" class="os-btn os-btn-primary" data-role="none">
+          <span class="os-btn-label" id="lblCtrl2Next">Next</span>
+          <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="6 9 12 15 18 9"/></svg>
+        </button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== remote-screen ==================== -->
+<div data-role="page" id="remote-screen" class="ui-page-theme-a">
+  <div id="remote-main" data-role="main" class="ui-content">
+    <div id="current-screen-titel" class="screen-tekst"></div>
+    <div id="current-screen-tekst" class="screen-tekst"></div>
+  </div>
+  <div class="os-remote-status js-remote-status" hidden></div>
+</div>
+
+<!-- ==================== setup ==================== -->
+<div data-role="page" id="setup" class="os-page">
+  <div data-role="header" data-position="fixed" data-tap-toggle="false" class="os-header">
+    <div class="os-header-row">
+      <a href="#leftpanel1" class="os-icon-btn nav-home" aria-label="Menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </a>
+      <h1 id="navHeadSetup" class="os-header-title">Settings</h1>
+      <button type="button" class="os-conn-pill js-conn-pill is-disconnected" data-role="none">
+        <span class="os-conn-dot"></span>
+        <span class="os-conn-text js-conn-text">Disconnected</span>
+      </button>
+    </div>
+    <nav class="os-tabs" aria-label="Primary">
+      <a href="#service-manager" class="os-tab tabService" data-role="none">Service</a>
+      <a href="#slide-controller" class="os-tab tabSlide" data-role="none">Slides</a>
+      <a href="#quick-control" class="os-tab tabQuick" data-role="none">Live</a>
+      <a href="#search" class="os-tab tabSearchL" data-role="none">Insert song</a>
+    </nav>
+  </div>
+
+  <div role="main" class="os-content">
+    <div class="os-card">
+      <h2 class="os-card-title" id="barConnection">Connection</h2>
+      <div class="os-form-grid">
+        <div class="os-field">
+          <label for="set-host" id="lblSetHost" class="os-label">OpenSong host / IP</label>
+          <input type="text" name="set-host" id="set-host" class="os-input" value="" placeholder="192.168.1.10" autocomplete="off" data-role="none" />
+        </div>
+        <div class="os-field os-field-port">
+          <label for="set-port" id="lblSetPort" class="os-label">OpenSong port</label>
+          <input type="number" name="set-port" id="set-port" class="os-input" value="" placeholder="8082" data-role="none" />
+        </div>
+      </div>
+      <div class="os-field">
+        <label for="set-pwd" id="lblSetWw" class="os-label">OpenSong password</label>
+        <input type="password" name="set-pwd" id="set-pwd" class="os-input" value="" autocomplete="off" data-role="none" />
+      </div>
+      <div class="os-btn-row">
+        <button type="button" id="set-submit" class="os-btn os-btn-primary os-btn-full" data-role="none">Connect</button>
+      </div>
+    </div>
+
+    <div class="os-card">
+      <h2 class="os-card-title" id="barState">Connection status</h2>
+      <div id="host-status" class="os-status-text"></div>
+      <div id="host-status2" class="os-status-detail"></div>
+    </div>
+
+    <div class="os-card">
+      <h2 class="os-card-title" id="barRemote">Remote screen</h2>
+      <div class="os-field">
+        <div class="os-label" id="toon2">Display as</div>
+        <div class="os-segmented">
+          <label class="os-seg-item">
+            <input name="screensoort-" id="screensoort-c" value="c" type="radio" data-role="none" />
+            <span id="lblRemote3">Image</span>
+          </label>
+          <label class="os-seg-item">
+            <input name="screensoort-" id="screensoort-a" value="a" type="radio" data-role="none" />
+            <span id="lblRemote2">Text black on white</span>
+          </label>
+          <label class="os-seg-item">
+            <input name="screensoort-" id="screensoort-b" value="b" type="radio" checked="checked" data-role="none" />
+            <span id="lblRemote1">Text white on black</span>
+          </label>
+        </div>
+      </div>
+      <div class="os-field">
+        <div class="os-label-row">
+          <label for="screen-size" id="lblSize" class="os-label">Text size</label>
+          <input type="number" name="screen-size-input" id="screen-size-input" class="os-input os-range-input" value="8" min="1" max="15" step="0.1" inputmode="decimal" aria-label="Text size" data-role="none" />
+        </div>
+        <input type="range" name="screen-size" id="screen-size" class="os-range" value="8" min="1" max="15" step="0.1" data-role="none" />
+      </div>
+    </div>
+
+    <div class="os-card">
+      <h2 class="os-card-title" id="barSlide">Slide control</h2>
+      <div class="os-field">
+        <div class="os-label" id="toon1">Display as</div>
+        <div class="os-segmented">
+          <label class="os-seg-item">
+            <input name="regelaarsoort-" id="regelaarsoort-a" value="a" checked="checked" type="radio" data-role="none" />
+            <span id="lblDia1">Text</span>
+          </label>
+          <label class="os-seg-item">
+            <input name="regelaarsoort-" id="regelaarsoort-b" value="b" type="radio" data-role="none" />
+            <span id="lblDia2">Text and image</span>
+          </label>
+          <label class="os-seg-item">
+            <input name="regelaarsoort-" id="regelaarsoort-c" value="c" type="radio" data-role="none" />
+            <span id="lblDia3">Image</span>
+          </label>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== presentatie ==================== -->
+<div data-role="page" id="presentatie" class="os-page">
+  <div data-role="header" data-position="fixed" data-tap-toggle="false" class="os-header">
+    <div class="os-header-row">
+      <a href="#leftpanel1" class="os-icon-btn nav-home" aria-label="Menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </a>
+      <h1 id="navHeadSearchP" class="os-header-title">Search presentation</h1>
+      <button type="button" class="os-conn-pill js-conn-pill is-disconnected" data-role="none">
+        <span class="os-conn-dot"></span>
+        <span class="os-conn-text js-conn-text">Disconnected</span>
+      </button>
+    </div>
+    <nav class="os-tabs" aria-label="Primary">
+      <a href="#service-manager" class="os-tab tabService" data-role="none">Service</a>
+      <a href="#slide-controller" class="os-tab tabSlide" data-role="none">Slides</a>
+      <a href="#quick-control" class="os-tab tabQuick" data-role="none">Live</a>
+      <a href="#search" class="os-tab tabSearchL" data-role="none">Insert song</a>
+    </nav>
+    <div class="os-reconnect-banner js-reconnect-banner" hidden>
+      <span class="os-reconnect-msg js-reconnect-msg">Reconnecting…</span>
+      <div class="os-reconnect-actions">
+        <button type="button" class="os-banner-btn js-reconnect-btn" data-role="none">Reconnect</button>
+        <a href="#setup" class="os-banner-link js-banner-settings" data-role="none">Settings</a>
+      </div>
+    </div>
+  </div>
+
+  <div role="main" class="os-content">
+    <div class="os-card">
+      <div class="os-field">
+        <label for="search-sets" id="lblsearchsets" class="os-label">Sets</label>
+        <select name="search-sets" id="search-sets" class="os-select" data-role="none"></select>
+        <div id="sets-status" class="os-status-note">Loading…</div>
+      </div>
+      <div class="os-field">
+        <div class="os-segmented">
+          <label class="os-seg-item">
+            <input name="display-" id="display-a" value="2" type="radio" checked="checked" data-role="none" />
+            <span id="lblMode2">Dual screen</span>
+          </label>
+          <label class="os-seg-item">
+            <input name="display-" id="display-b" value="1" type="radio" data-role="none" />
+            <span id="lblMode1">Single screen</span>
+          </label>
+        </div>
+      </div>
+    </div>
+
+    <div data-role="popup" data-dismissible="false" id="popupP" class="os-popup" data-overlay-theme="b">
+      <div class="os-popup-title" id="running1">Stop currently running presentation?</div>
+      <div class="os-btn-row">
+        <a href="#" class="os-btn os-btn-secondary no" data-rel="back" data-role="none">No</a>
+        <button type="button" class="os-btn os-btn-primary yes" id="set-stop2" data-role="none">Yes</button>
+      </div>
+    </div>
+  </div>
+
+  <div data-role="footer" data-position="fixed" data-tap-toggle="false" class="os-footer">
+    <div class="os-footer-inner">
+      <button type="button" id="set-show" class="os-btn os-btn-primary" data-role="none">Start presentation</button>
+      <button type="button" id="set-stop1" class="os-btn os-btn-secondary" data-role="none">Stop presentation</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== search (Insert song) ==================== -->
+<div data-role="page" id="search" class="os-page">
+  <div data-role="header" data-position="fixed" data-tap-toggle="false" class="os-header">
+    <div class="os-header-row">
+      <a href="#leftpanel1" class="os-icon-btn nav-home" aria-label="Menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </a>
+      <h1 id="navHeadSearchL" class="os-header-title">Insert song</h1>
+      <button type="button" class="os-conn-pill js-conn-pill is-disconnected" data-role="none">
+        <span class="os-conn-dot"></span>
+        <span class="os-conn-text js-conn-text">Disconnected</span>
+      </button>
+    </div>
+    <nav class="os-tabs" aria-label="Primary">
+      <a href="#service-manager" class="os-tab tabService" data-role="none">Service</a>
+      <a href="#slide-controller" class="os-tab tabSlide" data-role="none">Slides</a>
+      <a href="#quick-control" class="os-tab tabQuick" data-role="none">Live</a>
+      <a href="#search" class="os-tab tabSearchL is-active" data-role="none">Insert song</a>
+    </nav>
+    <div class="os-reconnect-banner js-reconnect-banner" hidden>
+      <span class="os-reconnect-msg js-reconnect-msg">Reconnecting…</span>
+      <div class="os-reconnect-actions">
+        <button type="button" class="os-banner-btn js-reconnect-btn" data-role="none">Reconnect</button>
+        <a href="#setup" class="os-banner-link js-banner-settings" data-role="none">Settings</a>
+      </div>
+    </div>
+  </div>
+
+  <div role="main" class="os-content">
+    <div class="os-card os-search-controls">
+      <div class="os-form-grid">
+        <div class="os-field">
+          <label for="search-folders" id="song-map" class="os-label">Folder</label>
+          <select name="search-folders" id="search-folders" class="os-select" data-role="none"></select>
+        </div>
+        <div class="os-field">
+          <label for="song-filter" class="os-label" id="lblSongFilter" style="visibility:hidden;">Filter</label>
+          <input type="search" id="song-filter" class="os-input" placeholder="Filter songs…" autocomplete="off" data-role="none" />
+        </div>
+      </div>
+      <div id="song-status" class="os-status-note">Loading…</div>
+    </div>
+
+    <ul id="search-results" class="os-song-list" data-role="none"></ul>
+
+    <div data-role="popup" data-dismissible="false" id="popupSong" class="os-popup os-popup-wide" data-overlay-theme="b">
+      <div class="os-popup-title" id="songselect2"></div>
+      <div class="os-popup-sub" id="songselect"></div>
+      <details class="os-details">
+        <summary id="song-tekst">Lyrics preview</summary>
+        <div id="songLyrics" class="os-lyrics-preview"></div>
+      </details>
+      <div class="os-field">
+        <label for="set-verse" id="lblSetVerse" class="os-label">Presentation order</label>
+        <input type="text" name="set-verse" id="set-verse" class="os-input" value="" autocomplete="off" data-role="none" />
+      </div>
+      <div class="os-btn-row">
+        <a href="#" class="os-btn os-btn-secondary no" data-rel="back" data-role="none">Cancel</a>
+        <button type="button" class="os-btn os-btn-primary" id="song-insert2" data-role="none">Insert song</button>
+      </div>
+    </div>
+  </div>
+
+  <div data-role="footer" data-position="fixed" data-tap-toggle="false" class="os-footer">
+    <div class="os-footer-inner os-footer-end">
+      <span class="os-footer-hint" id="selected-song-label"></span>
+      <button type="button" id="song-insert" class="os-btn os-btn-primary" disabled data-role="none">Insert song</button>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== info ==================== -->
+<div data-role="page" id="info" class="os-page">
+  <div data-role="header" data-position="fixed" data-tap-toggle="false" class="os-header">
+    <div class="os-header-row">
+      <a href="#leftpanel1" class="os-icon-btn nav-home" aria-label="Menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="4" y1="6" x2="20" y2="6"/><line x1="4" y1="12" x2="20" y2="12"/><line x1="4" y1="18" x2="20" y2="18"/></svg>
+      </a>
+      <h1 id="navHeadInfo" class="os-header-title">Info</h1>
+      <button type="button" class="os-conn-pill js-conn-pill is-disconnected" data-role="none">
+        <span class="os-conn-dot"></span>
+        <span class="os-conn-text js-conn-text">Disconnected</span>
+      </button>
+    </div>
+    <nav class="os-tabs" aria-label="Primary">
+      <a href="#service-manager" class="os-tab tabService" data-role="none">Service</a>
+      <a href="#slide-controller" class="os-tab tabSlide" data-role="none">Slides</a>
+      <a href="#quick-control" class="os-tab tabQuick" data-role="none">Live</a>
+      <a href="#search" class="os-tab tabSearchL" data-role="none">Insert song</a>
+    </nav>
+  </div>
+
+  <div role="main" class="os-content">
+    <div class="os-card">
+      <div class="os-info-head">
+        <img src="./files/images/OpensongLogo.png" width="52" height="52" alt="OpenSong Logo" class="os-info-logo" />
+        <div>
+          <h2 class="os-card-title" id="barInfo" style="margin:0;">OpenSong Remote</h2>
+          <div class="os-muted">Version 1.0.4</div>
+        </div>
+      </div>
+      <p class="os-body-copy">OpenSong is a free, open-source software application created to manage lyrics, chords, lead sheets, overheads, computer projection, and more. More info at <a href="http://opensong.org" target="_blank" rel="noopener">opensong.org</a>.</p>
+      <h3 class="os-subhead">Requirements</h3>
+      <ul class="os-bullet-list">
+        <li>OpenSong must be running with the Automation API enabled (Settings → General Settings → System → Enable remote control server).</li>
+        <li>Insert song requires OpenSong 2.2.7 or newer.</li>
+        <li>All other functions require OpenSong 2 or newer.</li>
+      </ul>
+    </div>
+  </div>
+</div>
+
+<!-- ==================== sleek left navigation drawer ==================== -->
+<div data-role="panel" id="leftpanel1" class="os-drawer" data-position="left" data-display="overlay">
+  <div class="os-drawer-inner">
+    <div class="os-drawer-head">
+      <div class="os-drawer-brand">
+        <img src="./files/images/OpensongLogo.png" width="38" height="38" alt="OpenSong" />
+        <div>
+          <div class="os-drawer-name">OpenSong Remote</div>
+          <div class="os-drawer-host js-drawer-host">127.0.0.1:8082</div>
+        </div>
+      </div>
+      <a href="#" data-rel="close" class="os-icon-btn os-drawer-close" aria-label="Close menu" data-role="none">
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="6" y1="6" x2="18" y2="18"/><line x1="18" y1="6" x2="6" y2="18"/></svg>
+      </a>
+    </div>
+
+    <div class="os-drawer-status js-conn-status-box is-disconnected">
+      <span class="os-conn-dot"></span>
+      <span class="js-conn-text">Disconnected</span>
+    </div>
+
+    <div class="os-drawer-group">
+      <div class="os-drawer-group-label" id="navGroupControl">Control</div>
+      <a href="#service-manager" class="os-drawer-link" data-page="service-manager" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><circle cx="4" cy="6" r="1"/><circle cx="4" cy="12" r="1"/><circle cx="4" cy="18" r="1"/></svg>
+        <span id="nav-admin">Service control</span>
+      </a>
+      <a href="#slide-controller" class="os-drawer-link" data-page="slide-controller" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="13" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg>
+        <span id="nav-control">Slide control</span>
+      </a>
+      <a href="#quick-control" class="os-drawer-link" data-page="quick-control" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="7" rx="1.5"/><rect x="3" y="13" width="18" height="7" rx="1.5"/></svg>
+        <span id="nav-quick">Live control</span>
+      </a>
+      <a href="#remote-screen" class="os-drawer-link" data-page="remote-screen" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6-10-6-10-6z"/><circle cx="12" cy="12" r="2.8"/></svg>
+        <span id="nav-remote">Remote screen</span>
+      </a>
+    </div>
+
+    <div class="os-drawer-group">
+      <div class="os-drawer-group-label" id="navGroupLibrary">Library</div>
+      <a href="#presentatie" class="os-drawer-link" data-page="presentatie" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
+        <span id="nav-searchP">Search presentation</span>
+      </a>
+      <a href="#search" class="os-drawer-link" data-page="search" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><line x1="21" y1="21" x2="16.65" y2="16.65"/><line x1="11" y1="8" x2="11" y2="14"/><line x1="8" y1="11" x2="14" y2="11"/></svg>
+        <span id="nav-searchL">Insert song</span>
+      </a>
+    </div>
+
+    <div class="os-drawer-group">
+      <div class="os-drawer-group-label" id="navGroupTools">Tools</div>
+      <a href="#alert" class="os-drawer-link" data-page="alert" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.73 21a2 2 0 0 1-3.46 0"/></svg>
+        <span id="nav-alert">Alert</span>
+      </a>
+    </div>
+
+    <div class="os-drawer-group os-drawer-group-bottom">
+      <div class="os-drawer-group-label" id="navGroupSystem">System</div>
+      <a href="#setup" class="os-drawer-link" data-page="setup" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51h.01a1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+        <span id="nav-setup">Settings</span>
+      </a>
+      <a href="#info" class="os-drawer-link" data-page="info" data-role="none">
+        <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>
+        <span id="nav-info">Info</span>
+      </a>
+    </div>
+
+    <div class="os-drawer-foot">OpenSong Remote · v1.0.4</div>
+  </div>
+</div>
+
+</body>
+</html>

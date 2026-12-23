@@ -1,6 +1,0 @@
-# onderstaande NIET meenemen in de build
-README.md
-.git/
-/packages/
-/files/opensong.js
-/files/*.map
